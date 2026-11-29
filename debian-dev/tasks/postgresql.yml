@@ -26,9 +26,11 @@
     signed_by: /etc/apt/keyrings/postgresql.asc
     state: present
 
-- name: Install the PostgreSQL client
+- name: Install the PostgreSQL client and libpq headers
   become: true
   ansible.builtin.apt:
-    name: postgresql-client-17
+    name:
+      - postgresql-client-17
+      - libpq-dev
     state: present
     update_cache: true
