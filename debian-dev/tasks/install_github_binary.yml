@@ -42,6 +42,37 @@
          | replace('{target}', tool.target[ansible_facts['architecture']]) }}
     gh_archive: "{{ tool.archive | default(true) | bool }}"
 
+# A release can be published before its CI uploads the assets (or with none at
+# all), so a new tag isn't proof the asset exists. Probe it first: GitHub
+# answers 302 (redirect to storage) for an asset, 404 when it's missing.
+- name: "Check the release asset exists for {{ tool.name }}"
+  ansible.builtin.uri:
+    url: "https://github.com/{{ tool.repo }}/releases/download/{{ gh_tag }}/{{ gh_asset }}"
+    method: HEAD
+    follow_redirects: none
+    status_code: [302, 404]
+  register: gh_asset_check
+  when: gh_install | bool
+
+# If an earlier version is installed, keep it and retry on the next run rather
+# than failing the play. A fresh install with no asset still fails at download.
+- name: "Keep the installed version when the new release has no asset for {{ tool.name }}"
+  ansible.builtin.set_fact:
+    gh_install: false
+  when:
+    - gh_install | bool
+    - gh_asset_check.status == 404
+    - (gh_stamp.content | default('') | b64decode | trim) | length > 0
+
+- name: "Warn about the kept version for {{ tool.name }}"
+  ansible.builtin.debug:
+    msg: >-
+      {{ tool.repo }} {{ gh_tag }} has no {{ gh_asset }} asset; keeping
+      {{ gh_stamp.content | b64decode | trim }}.
+  when:
+    - gh_asset_check.status | default(0) == 404
+    - not gh_install | bool
+
 - name: "Create the extraction directory for {{ tool.name }}"
   become: true
   ansible.builtin.file:
@@ -84,6 +115,9 @@
     state: link
     force: true
   loop: "{{ tool.bins }}"
+  # Skipped when the old version was kept: a versioned subdir would point the
+  # links at the new tag's path, which was never extracted.
+  when: gh_asset_check.status | default(0) != 404
   vars:
     gh_link_dir: "{{ (gh_subdir ~ '/') if gh_subdir else '' }}"
     gh_link_file: >-
