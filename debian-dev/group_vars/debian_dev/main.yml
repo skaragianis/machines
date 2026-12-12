@@ -132,6 +132,8 @@ summary_tools:
   - { name: pi, cmd: pi --version }
   - { name: claude, cmd: claude --version }
   - { name: codex, cmd: codex --version }
+  - { name: codescene, cmd: cs version }
+  - { name: coderabbit, cmd: coderabbit --version }
   - { name: playwright, cmd: playwright --version }
   - { name: prettier, cmd: prettier --version }
   - { name: typescript, cmd: tsc --version }

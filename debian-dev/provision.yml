@@ -56,7 +56,7 @@
       ansible.builtin.import_tasks: tasks/dev_ssh_key.yml
     - name: Install Node and pnpm tooling
       ansible.builtin.import_tasks: tasks/node.yml
-    - name: Install Claude Code and Codex
+    - name: Install Claude Code, Codex, the CodeScene CLI and the CodeRabbit CLI
       ansible.builtin.import_tasks: tasks/agent_clis.yml
     - name: Configure the bash PATH for non-fish shells
       ansible.builtin.import_tasks: tasks/bash_path.yml

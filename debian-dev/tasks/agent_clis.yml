@@ -56,3 +56,61 @@
     PATH: "/home/{{ debian_dev_user }}/.local/bin:{{ ansible_facts['env']['PATH'] }}"
   register: codex_install
   changed_when: "'Downloading Codex CLI' in codex_install.stdout"
+
+# CodeScene's CLI (cs). Its install-cs-tool.sh appends a PATH line to the login
+# shell's config (fish's config.fish, which chezmoi owns), so the "latest" zip
+# it would fetch is downloaded directly instead. `curl -z` sends the cached
+# zip's mtime as If-Modified-Since, so the ~30 MB download only happens when
+# CodeScene publishes a newer build; the binary is only replaced when it did.
+- name: Install/upgrade the CodeScene CLI  # noqa: command-instead-of-module
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      cache="$HOME/.cache/codescene"
+      zip="$cache/cs.zip"
+      bin="$HOME/.local/bin/cs"
+      mkdir -p "$cache" "$HOME/.local/bin"
+      before=$(stat -c %Y "$zip" 2>/dev/null || echo 0)
+      curl -fsSL -R -z "$zip" -o "$zip" \
+        "https://downloads.codescene.io/enterprise/cli/cs-linux-{{ codescene_arch }}-latest.zip"
+      after=$(stat -c %Y "$zip")
+      if [ "$before" != "$after" ] || [ ! -x "$bin" ]; then
+        tmp=$(mktemp -d)
+        trap 'rm -rf "$tmp"' EXIT
+        unzip -q "$zip" cs -d "$tmp"
+        install -m 0755 "$tmp/cs" "$bin"
+        echo "installed cs"
+      fi
+    executable: /bin/bash
+  vars:
+    codescene_arch: "{{ 'aarch64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
+  register: codescene_install
+  changed_when: "'installed cs' in codescene_install.stdout"
+
+# CodeRabbit's installer always re-downloads, so like Claude Code it runs only
+# once and `coderabbit update` keeps it current. CR_CLI_SKIP_LOGIN skips the
+# post-install sign-in (run `coderabbit auth login` by hand); with ~/.local/bin
+# already on PATH it leaves shell profiles alone. Installs coderabbit + cr alias.
+- name: Install the CodeRabbit CLI (native installer)  # noqa: command-instead-of-module
+  ansible.builtin.shell:
+    cmd: set -o pipefail && curl -fsSL https://cli.coderabbit.ai/install.sh | sh
+    executable: /bin/bash
+    creates: "/home/{{ debian_dev_user }}/.local/bin/coderabbit"
+  environment:
+    CR_CLI_SKIP_LOGIN: "1"
+    PATH: "/home/{{ debian_dev_user }}/.local/bin:{{ ansible_facts['env']['PATH'] }}"
+
+# Compare versions around the update rather than matching its output text.
+- name: Update the CodeRabbit CLI to latest
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      before=$(coderabbit --version)
+      coderabbit update
+      after=$(coderabbit --version)
+      [ "$before" = "$after" ] || echo "updated $before -> $after"
+    executable: /bin/bash
+  environment:
+    PATH: "/home/{{ debian_dev_user }}/.local/bin:{{ ansible_facts['env']['PATH'] }}"
+  register: coderabbit_update
+  changed_when: "'updated' in coderabbit_update.stdout"
