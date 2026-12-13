@@ -112,6 +112,7 @@ summary_tools:
   - { name: psql, cmd: psql --version }
   - { name: tailscale, cmd: tailscale version }
   - { name: syncthing, cmd: syncthing --version }
+  - { name: rex, cmd: rex version }
   - { name: task, cmd: task --version }
   - { name: just, cmd: just --version }
   - { name: opentofu, cmd: tofu version }

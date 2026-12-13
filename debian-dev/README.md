@@ -84,6 +84,18 @@ add the server's device ID (printed at the end of the run) with address
 
 To add a peer, add its ID and tailnet address to `syncthing_peers` and re-run.
 
+## Rex
+
+[Rex](https://www.superlogical.com/rex/docs/linux/installation) is installed
+from Superlogical's apt repo and runs as `dev`'s personal server, which starts
+on the first connection and keeps sessions alive after logout. In the Mac app,
+choose **Add Remote Host…** and enter `ssh://dev@<machine-ip>`.
+
+Re-runs upgrade the package but leave a running server on its old version. To
+switch over: `systemctl --user daemon-reload && systemctl --user restart rex.service`.
+Sessions, splits and working directories come back, but running programs and
+scrollback don't (Rex can [resume some programs](https://www.superlogical.com/rex/docs/features/session-restore)).
+
 ## Dotfiles
 
 Dotfiles are managed with [chezmoi](https://www.chezmoi.io/), sourced from

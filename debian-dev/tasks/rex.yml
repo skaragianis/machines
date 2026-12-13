@@ -1,0 +1,64 @@
+---
+# Rex (Superlogical's terminal multiplexer) from its own apt repo, plus dev's
+# personal server. Clients connect over SSH, so no firewall port is needed.
+- name: Download Rex apt keyring
+  become: true
+  ansible.builtin.get_url:
+    url: https://pkgs.superlogical.com/rex/keys/rex-archive-keyring.gpg
+    dest: /usr/share/keyrings/rex-archive-keyring.gpg
+    mode: "0644"
+
+# Debian has an unrelated package also named rex (a Perl automation tool) with
+# a higher version number. Prefer Superlogical's and never install any other.
+# Same file as upstream's install.sh writes.
+- name: Pin the rex package to the Rex apt repository
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/apt/preferences.d/rex
+    content: |
+      Package: rex
+      Pin: origin pkgs.superlogical.com
+      Pin-Priority: 1001
+
+      Package: rex
+      Pin: release *
+      Pin-Priority: -1
+    mode: "0644"
+
+- name: Add Rex apt repository
+  become: true
+  ansible.builtin.deb822_repository:
+    name: rex
+    types: deb
+    uris: https://pkgs.superlogical.com/rex/apt
+    suites: stable
+    components: main
+    architectures: "{{ ansible_facts['architecture'] | replace('x86_64', 'amd64') | replace('aarch64', 'arm64') }}"
+    signed_by: /usr/share/keyrings/rex-archive-keyring.gpg
+    state: present
+
+- name: Install Rex
+  become: true
+  ansible.builtin.apt:
+    name: rex
+    state: latest
+    update_cache: true
+
+# The next two tasks are what `rex server install` does. Lingering starts dev's
+# user manager at boot and keeps Rex sessions alive after logout.
+- name: Enable lingering for dev
+  become: true
+  ansible.builtin.command:
+    cmd: "loginctl enable-linger {{ debian_dev_user }}"
+    creates: "/var/lib/systemd/linger/{{ debian_dev_user }}"
+
+# The first connection starts the server. Upgrades never restart a running one,
+# as that ends the programs in its sessions; see the README for switching over.
+- name: Enable dev's personal Rex server
+  ansible.builtin.systemd_service:
+    name: rex.socket
+    scope: user
+    enabled: true
+    state: started
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
